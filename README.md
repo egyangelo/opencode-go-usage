@@ -3,19 +3,20 @@
 Live **OpenCode Go** usage meters in the OpenCode Desktop titlebar, so you do not have to open
 the website to see how much of your subscription you have used.
 
-The plugin adds one pill: a small gauge icon, with all three meters and the days left in your
-billing cycle appearing next to it on hover.
+The plugin adds one pill to the sidebar footer: a gauge icon, then all three meters and the days
+left in your billing cycle, always visible — no hover needed.
 
 ```
-(gauge) 5h 3% · wk 18% · mo 38% · 7d left   <- label shows on hover; click opens the page
+(gauge) 5h 3% · wk 18%
+        mo 38% · 7d left
 ```
 
 `7d left` counts down to the monthly meter's reset, so the pill answers "how much have I used,
 and how long until the allowance resets" without a click.
 
-Which slot it lands in follows your layout: with **Top tabs** the pill sits at the right end of
-the titlebar; with **Side tabs** it sits at the bottom of the sidebar. The app renders titlebar
-pills icon-first, so the number shows on hover by design.
+Which slot it lands in follows your layout: with **Side tabs** the pill sits at the bottom of the
+sidebar and stays expanded. With **Top tabs** it moves to the right end of the titlebar, where
+the host keeps pills icon-first and the label appears on hover.
 
 Clicking the pill opens **Settings → OpenCode Go**, where each meter has its own row, a
 human-readable reset time, and a manual refresh button. The same page is reachable from the
@@ -92,9 +93,10 @@ not published to npm; a local path or Git URL is the supported path today.
 
 ## Troubleshooting
 
-| Label (hover) | Meaning |
+| Pill text | Meaning |
 | --- | --- |
-| `5h 3% · wk 18% · mo 38% · 7d left` | Working. `7d left` is the time until the monthly reset. |
+| `5h 3% · wk 18%` / `mo 38% · 7d left` | Working. `7d left` is the time until the monthly reset. |
+| `Go …` | First request in flight. |
 | `Go !` | No usable data. Open the page for the reason. |
 
 - **No OpenCode Go credential found** — sign in to Go in OpenCode first.
@@ -118,7 +120,9 @@ Layout:
 - `src/index.ts` — server entry: registers the RPC method, clears the cache on credential events.
 - `src/usage.ts` — credential resolution, HTTP call, parsing, cache. No UI imports.
 - `src/rpc.ts` — portable RPC contract shared by both sides (plain object, no runtime import).
-- `src/gui.tsx` — titlebar pill, settings page, command. Window setup only.
+- `src/gui.tsx` — sidebar pill, settings page, command, and the injected CSS that keeps the pill
+  expanded (the `Style` registry). The CSS targets the host's `data-slot` attributes and our
+  pill's `aria-label` prefix, so re-check it after an app upgrade.
 - `vite.config.ts` — `gui()` preset from `@opencode/plugin/gui/vite`.
 
 `@opencode/plugin` is pinned to the desktop version it targets. The GUI bundle treats

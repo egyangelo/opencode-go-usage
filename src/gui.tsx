@@ -1,4 +1,4 @@
-import { Command, Plugin, SettingsPage, TitlebarItem } from "@opencode/plugin/gui"
+import { Command, Plugin, SettingsPage, Style, TitlebarItem } from "@opencode/plugin/gui"
 import { createSignal, onCleanup } from "solid-js"
 import type { Meter, UsageSnapshot } from "./rpc.js"
 import { GoUsage } from "./rpc.js"
@@ -6,8 +6,32 @@ import { GoUsage } from "./rpc.js"
 const REFRESH_MS = 5 * 60_000
 const PAGE_ID = "go-usage"
 
+// The host keeps titlebar pills collapsed to their icon until hover. In the
+// sidebar footer this pill is the usage readout itself, so hold it open and
+// give the label two lines that fit the sidebar's width.
+const PILL_CSS = `
+[data-slot="vertical-tabs-footer"] [data-slot="titlebar-update"]:has(> button[aria-label^="OpenCode Go"]) {
+  width: max-content !important;
+  max-width: 100% !important;
+  height: auto !important;
+}
+[data-slot="vertical-tabs-footer"] [data-slot="titlebar-update"]:has(> button[aria-label^="OpenCode Go"]) > button {
+  height: auto !important;
+  min-height: 28px;
+  padding-block: 4px;
+}
+[data-slot="vertical-tabs-footer"] [data-slot="titlebar-update"]:has(> button[aria-label^="OpenCode Go"]) [data-slot="titlebar-update-label"] {
+  opacity: 1 !important;
+  transform: none !important;
+  white-space: pre-line !important;
+  line-height: 14px;
+}
+`
+
 export default Plugin.define({
   setup(ctx) {
+    ctx.add(Style, PILL_CSS)
+
     const [snapshot, setSnapshot] = createSignal<UsageSnapshot | undefined>()
     const [refreshing, setRefreshing] = createSignal(false)
 
@@ -89,13 +113,9 @@ export default Plugin.define({
       return {
         id: "usage",
         label: [
-          `5h ${Math.round(meters.rolling.percent)}%`,
-          `wk ${Math.round(meters.weekly.percent)}%`,
-          `mo ${Math.round(meters.monthly.percent)}%`,
-          days === undefined ? undefined : `${days}d left`,
-        ]
-          .filter(Boolean)
-          .join(" · "),
+          `5h ${Math.round(meters.rolling.percent)}% · wk ${Math.round(meters.weekly.percent)}%`,
+          `mo ${Math.round(meters.monthly.percent)}%${days === undefined ? "" : ` · ${days}d left`}`,
+        ].join("\n"),
         title: [
           `OpenCode Go: 5h ${meters.rolling.percent}% (resets ${absolute(meters.rolling.resetsAt)})`,
           `weekly ${meters.weekly.percent}% (resets ${absolute(meters.weekly.resetsAt)})`,

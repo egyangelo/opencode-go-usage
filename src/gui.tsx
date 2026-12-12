@@ -1,0 +1,266 @@
+import { Command, Plugin, SettingsPage, TitlebarItem } from "@opencode/plugin/gui"
+import { createSignal, onCleanup } from "solid-js"
+import type { Meter, UsageSnapshot } from "./rpc.js"
+import { GoUsage } from "./rpc.js"
+
+const REFRESH_MS = 5 * 60_000
+const PAGE_ID = "go-usage"
+
+export default Plugin.define({
+  setup(ctx) {
+    const [snapshot, setSnapshot] = createSignal<UsageSnapshot | undefined>()
+    const [refreshing, setRefreshing] = createSignal(false)
+
+    let disposed = false
+    let lastAttempt = 0
+
+    const refresh = async (force = false) => {
+      if (disposed || refreshing()) return
+
+      setRefreshing(true)
+      lastAttempt = Date.now()
+
+      try {
+        const next = (await ctx.client.rpc(GoUsage).usage({ force })) as UsageSnapshot
+        if (!disposed) setSnapshot(next)
+      } catch (cause) {
+        if (!disposed) {
+          setSnapshot({
+            ok: false,
+            fetchedAt: Date.now(),
+            reason: "network",
+            error: cause instanceof Error ? cause.message : "Could not reach the OpenCode server.",
+          })
+        }
+      } finally {
+        if (!disposed) setRefreshing(false)
+      }
+    }
+
+    void refresh()
+
+    const timer = setInterval(() => void refresh(), REFRESH_MS)
+    const onVisible = () => {
+      if (typeof document === "undefined" || document.visibilityState !== "visible") return
+      if (Date.now() - lastAttempt < 30_000) return
+      void refresh()
+    }
+    if (typeof document !== "undefined") document.addEventListener("visibilitychange", onVisible)
+
+    onCleanup(() => {
+      disposed = true
+      clearInterval(timer)
+      if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVisible)
+    })
+
+    const open = () => ctx.layout.settings(PAGE_ID)
+
+    ctx.add(TitlebarItem, (): TitlebarItem | undefined => {
+      const state = snapshot()
+
+      if (!state) {
+        return {
+          id: "usage",
+          label: "Go …",
+          title: "OpenCode Go usage: loading",
+          icon: "speed-test",
+          busy: true,
+        }
+      }
+
+      if (!state.ok || !state.meters) {
+        return {
+          id: "usage",
+          label: "Go !",
+          title: `OpenCode Go usage unavailable: ${state.error ?? "unknown error"}`,
+          icon: "warning",
+          run: open,
+        }
+      }
+
+      const meters = state.meters
+      const limited =
+        meters.rolling.status === "rate-limited" ||
+        meters.weekly.status === "rate-limited" ||
+        meters.monthly.status === "rate-limited"
+
+      const days = daysLeft(meters.monthly.resetsAt)
+
+      return {
+        id: "usage",
+        label: [
+          `5h ${Math.round(meters.rolling.percent)}%`,
+          `wk ${Math.round(meters.weekly.percent)}%`,
+          `mo ${Math.round(meters.monthly.percent)}%`,
+          days === undefined ? undefined : `${days}d left`,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        title: [
+          `OpenCode Go: 5h ${meters.rolling.percent}% (resets ${absolute(meters.rolling.resetsAt)})`,
+          `weekly ${meters.weekly.percent}% (resets ${absolute(meters.weekly.resetsAt)})`,
+          `monthly ${meters.monthly.percent}% (resets ${absolute(meters.monthly.resetsAt)})`,
+          limited ? "rate limited" : undefined,
+          "click for details",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        icon: limited ? "warning" : "speed-test",
+        run: open,
+      }
+    })
+
+    const MeterRow = (props: { id: string; title: string; hint: string; meter: Meter | undefined }) => (
+      <ctx.ui.SettingsRow
+        id={props.id}
+        title={props.title}
+        description={
+          <span>
+            {props.hint} {describe(props.meter)}
+          </span>
+        }
+      >
+        <span>{props.meter ? `${Math.round(props.meter.percent)}%` : "—"}</span>
+      </ctx.ui.SettingsRow>
+    )
+
+    const UsagePage = () => {
+      const state = snapshot()
+
+      return (
+        <ctx.ui.SettingsLayout
+          title="OpenCode Go"
+          description="Your usage limits from opencode.ai. Each meter is the percentage of that limit you have used."
+          actions={
+            <ctx.ui.Button
+              variant="neutral"
+              size="small"
+              busy={refreshing()}
+              onClick={() => void refresh(true)}
+            >
+              Refresh
+            </ctx.ui.Button>
+          }
+        >
+          <ctx.ui.SettingsSection title="Limits">
+            <MeterRow
+              id="meter-rolling"
+              title="5-hour window"
+              hint="Usage in the rolling 5-hour window."
+              meter={state?.meters?.rolling}
+            />
+            <MeterRow
+              id="meter-weekly"
+              title="Weekly"
+              hint="Usage in the current week."
+              meter={state?.meters?.weekly}
+            />
+            <MeterRow
+              id="meter-monthly"
+              title="Monthly"
+              hint="Usage in the current billing cycle."
+              meter={state?.meters?.monthly}
+            />
+          </ctx.ui.SettingsSection>
+
+          <ctx.ui.SettingsSection title="Status">
+            <ctx.ui.SettingsRow
+              title="Last checked"
+              description={
+                state
+                  ? new Date(state.fetchedAt).toLocaleTimeString(undefined, {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                      second: "2-digit",
+                    })
+                  : "Waiting for the first answer."
+              }
+            />
+            <ctx.ui.SettingsRow
+              title="Account"
+              description="The OpenCode Go credential stored in OpenCode. Switch accounts with /connect."
+            />
+            {state && !state.ok ? (
+              <ctx.ui.SettingsRow title="Problem" description={state.error ?? "Unknown error."} />
+            ) : null}
+          </ctx.ui.SettingsSection>
+        </ctx.ui.SettingsLayout>
+      )
+    }
+
+    ctx.add(SettingsPage, {
+      id: PAGE_ID,
+      title: "OpenCode Go",
+      entries: [
+        { id: "meter-rolling", title: "5-hour window", description: "Go usage in the current 5-hour window", keywords: "go quota rate limit" },
+        { id: "meter-weekly", title: "Weekly", description: "Go usage this week", keywords: "go quota rate limit" },
+        { id: "meter-monthly", title: "Monthly", description: "Go usage this month", keywords: "go quota rate limit" },
+      ],
+      render: () => <UsagePage />,
+    })
+
+    ctx.add(
+      Command,
+      (): Command => ({
+        id: "open",
+        title: "OpenCode Go usage",
+        description: "Show your 5-hour, weekly and monthly Go limits.",
+        keywords: "go quota limits usage subscription",
+        group: "OpenCode Go",
+        slash: { name: "go-usage" },
+        run: open,
+      }),
+    )
+  },
+})
+
+function describe(meter: Meter | undefined): string {
+  if (!meter) return "Waiting for the first answer."
+
+  if (meter.status === "rate-limited") {
+    return `Rate limited. Resets ${relative(meter.resetsAt)} (${absolute(meter.resetsAt)}).`
+  }
+
+  if (meter.percent === 0) {
+    return `No usage yet. Resets ${relative(meter.resetsAt)} (${absolute(meter.resetsAt)}).`
+  }
+
+  return `Resets ${relative(meter.resetsAt)} (${absolute(meter.resetsAt)}).`
+}
+
+function daysLeft(iso: string): number | undefined {
+  const target = Date.parse(iso)
+  if (!Number.isFinite(target)) return undefined
+
+  return Math.max(0, Math.ceil((target - Date.now()) / 86_400_000))
+}
+
+function relative(iso: string): string {
+  const target = Date.parse(iso)
+  if (!Number.isFinite(target)) return "soon"
+
+  const delta = target - Date.now()
+  const abs = Math.abs(delta)
+
+  const units: ReadonlyArray<[Intl.RelativeTimeFormatUnit, number]> = [
+    ["day", 86_400_000],
+    ["hour", 3_600_000],
+    ["minute", 60_000],
+    ["second", 1_000],
+  ]
+
+  const [unit, size] = units.find(([, size]) => abs >= size) ?? ["second", 1_000]
+  return new Intl.RelativeTimeFormat(undefined, { numeric: "auto" }).format(Math.round(delta / size), unit)
+}
+
+function absolute(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return "unknown"
+
+  return date.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  })
+}

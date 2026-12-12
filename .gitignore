@@ -1,0 +1,6 @@
+node_modules
+*.log
+
+# The desktop app loads `dist/gui-experimental.cjs` as a prebuilt CommonJS
+# bundle, so a checkout used from a local path must keep it. Run `npm run build`
+# after changing anything under `src/`.

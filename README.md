@@ -53,16 +53,9 @@ Go as you normally would (`/connect`, then pick a Go model); there is no separat
 - An OpenCode Go subscription and an active `opencode-go` credential.
 - Node.js 22+ and git for the checkout route; the plugin manager route brings its own install.
 
-## Install with the plugin manager
-
-```bash
-opencode plugin add https://github.com/egyangelo/opencode-go-usage
-```
-
-That installs the package and adds it to the global config. The GUI bundle is committed in
-`dist/`, so nothing is built on install. Restart the app afterwards.
-
 ## Install from a checkout
+
+This is the supported route today; the plugin is not on npm.
 
 ```bash
 git clone https://github.com/egyangelo/opencode-go-usage ~/src/opencode-go-usage
@@ -83,21 +76,31 @@ Add the checkout's absolute path to the `plugins` array in the **global** config
 }
 ```
 
-The desktop app reads plugins from the global config, not from `cli.json`. Absolute paths avoid
-any ambiguity about the working directory. `{ "package": "/absolute/path/...", "options": {} }`
-works too if you prefer the object form.
+On Windows use forward slashes in the JSON path, for example
+`C:/Users/you/src/opencode-go-usage`. The desktop app reads plugins from the global config, not
+from `cli.json`. Absolute paths avoid any ambiguity about the working directory.
+`{ "package": "/absolute/path/...", "options": {} }` works too if you prefer the object form.
 
 Restart the app (or open a new window with Ctrl+Shift+N). You should see the pill and
 **Settings → OpenCode Go** in Preferences. With the **Side tabs** layout the pill sits at the
 bottom of the sidebar and stays expanded; with **Top tabs** it sits in the titlebar, where the
 host keeps it icon-first and shows the label on hover.
 
-To remove it, delete the entry from `plugins` (or run `opencode plugin remove`) and restart.
+To remove it, delete the entry from `plugins` and restart.
+
+> `opencode plugin add https://github.com/egyangelo/opencode-go-usage` is meant to do this
+> automatically, but the Desktop 2.5.1 CLI fails to run npm for a git dependency
+> (`Unrecognized flag … in command opencode`), so use the checkout route until that is fixed.
 
 ## Update
 
-- Plugin manager install: `opencode plugin update`.
-- Checkout: `git pull`, then `npm install` (and `npm run build` if you changed `src/gui.tsx`).
+```bash
+cd ~/src/opencode-go-usage
+git pull
+npm install   # only needed when dependencies change
+```
+
+The committed `dist/` is what the app loads; run `npm run build` only if you change `src/gui.tsx`.
 
 ## Troubleshooting
 

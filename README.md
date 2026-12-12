@@ -7,12 +7,13 @@ The plugin adds one pill to the sidebar footer: a gauge icon, then all three met
 left in your billing cycle, always visible — no hover needed.
 
 ```
-(gauge) 5h 3% · wk 18%
-        mo 38% · 7d left
+(gauge) 5h - 04% - 00h14m
+        wk - 18% - 01dys
+        mo - 38% - 07dys
 ```
 
-`7d left` counts down to the monthly meter's reset, so the pill answers "how much have I used,
-and how long until the allowance resets" without a click.
+Each line is the meter, the percentage used, and the time until that meter resets (`00h14m`
+for the 5-hour window, whole days for the weekly and monthly meters).
 
 Which slot it lands in follows your layout: with **Side tabs** the pill sits at the bottom of the
 sidebar and stays expanded. With **Top tabs** it moves to the right end of the titlebar, where
@@ -95,7 +96,7 @@ not published to npm; a local path or Git URL is the supported path today.
 
 | Pill text | Meaning |
 | --- | --- |
-| `5h 3% · wk 18%` / `mo 38% · 7d left` | Working. `7d left` is the time until the monthly reset. |
+| `5h - 04% - 00h14m` / `wk - 18% - 01dys` / `mo - 38% - 07dys` | Working. Each line is the meter, the percentage used, and the time until its reset. |
 | `Go …` | First request in flight. |
 | `Go !` | No usable data. Open the page for the reason. |
 

@@ -7,24 +7,47 @@ const REFRESH_MS = 5 * 60_000
 const PAGE_ID = "go-usage"
 
 // The host keeps titlebar pills collapsed to their icon until hover. In the
-// sidebar footer this pill is the usage readout itself, so hold it open and
-// give the label two lines that fit the sidebar's width.
+// sidebar footer this pill is the usage readout itself, so hold it open, give
+// the icon room, and lay the label out on its own lines.
 const PILL_CSS = `
 [data-slot="vertical-tabs-footer"] [data-slot="titlebar-update"]:has(> button[aria-label^="OpenCode Go"]) {
   width: max-content !important;
   max-width: 100% !important;
   height: auto !important;
+  border-radius: 14px !important;
+  transition: none !important;
+}
+[data-slot="vertical-tabs-footer"] [data-slot="titlebar-update"]:has(> button[aria-label^="OpenCode Go"]):hover {
+  width: max-content !important;
+  height: auto !important;
 }
 [data-slot="vertical-tabs-footer"] [data-slot="titlebar-update"]:has(> button[aria-label^="OpenCode Go"]) > button {
   height: auto !important;
   min-height: 28px;
-  padding-block: 4px;
+  padding: 7px 12px 7px 8px;
+  gap: 10px;
+  align-items: flex-start !important;
+  justify-content: flex-start !important;
+  text-align: left !important;
+  border-radius: 14px !important;
+  transition: none !important;
+}
+[data-slot="vertical-tabs-footer"] [data-slot="titlebar-update"]:has(> button[aria-label^="OpenCode Go"]) > button > span:not([data-slot]) {
+  width: 18px !important;
+  height: 18px !important;
+  margin-top: -1px;
 }
 [data-slot="vertical-tabs-footer"] [data-slot="titlebar-update"]:has(> button[aria-label^="OpenCode Go"]) [data-slot="titlebar-update-label"] {
+  display: block !important;
   opacity: 1 !important;
   transform: none !important;
-  white-space: pre-line !important;
-  line-height: 14px;
+  translate: none !important;
+  white-space: pre !important;
+  margin: 0 !important;
+  line-height: 15px;
+  text-align: left !important;
+  font-variant-numeric: tabular-nums;
+  transition: none !important;
 }
 `
 
@@ -108,13 +131,12 @@ export default Plugin.define({
         meters.weekly.status === "rate-limited" ||
         meters.monthly.status === "rate-limited"
 
-      const days = daysLeft(meters.monthly.resetsAt)
-
       return {
         id: "usage",
         label: [
-          `5h ${Math.round(meters.rolling.percent)}% · wk ${Math.round(meters.weekly.percent)}%`,
-          `mo ${Math.round(meters.monthly.percent)}%${days === undefined ? "" : ` · ${days}d left`}`,
+          `5h - ${pad(meters.rolling.percent)}% - ${clockLeft(meters.rolling.resetsAt)}`,
+          `wk - ${pad(meters.weekly.percent)}% - ${dayLeft(meters.weekly.resetsAt)}`,
+          `mo - ${pad(meters.monthly.percent)}% - ${dayLeft(meters.monthly.resetsAt)}`,
         ].join("\n"),
         title: [
           `OpenCode Go: 5h ${meters.rolling.percent}% (resets ${absolute(meters.rolling.resetsAt)})`,
@@ -248,11 +270,30 @@ function describe(meter: Meter | undefined): string {
   return `Resets ${relative(meter.resetsAt)} (${absolute(meter.resetsAt)}).`
 }
 
-function daysLeft(iso: string): number | undefined {
-  const target = Date.parse(iso)
-  if (!Number.isFinite(target)) return undefined
+/** Pads to two digits so the columns line up. */
+function pad(value: number): string {
+  return String(Math.round(value)).padStart(2, "0")
+}
 
-  return Math.max(0, Math.ceil((target - Date.now()) / 86_400_000))
+/** Time left in a few-hour window, such as `02h03m`. */
+function clockLeft(iso: string): string {
+  const target = Date.parse(iso)
+  if (!Number.isFinite(target)) return "?"
+
+  const minutes = Math.max(0, Math.floor((target - Date.now()) / 60_000))
+  return `${pad(Math.floor(minutes / 60))}h${pad(minutes % 60)}m`
+}
+
+/** Time left in days, such as `07dys`, or hours under a day. */
+function dayLeft(iso: string): string {
+  const target = Date.parse(iso)
+  if (!Number.isFinite(target)) return "?"
+
+  const minutes = Math.max(0, Math.floor((target - Date.now()) / 60_000))
+  const days = Math.round(minutes / 1_440)
+
+  if (days >= 1) return `${pad(days)}dys`
+  return `${pad(Math.floor(minutes / 60))}h`
 }
 
 function relative(iso: string): string {

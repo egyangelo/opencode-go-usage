@@ -49,19 +49,31 @@ Go as you normally would (`/connect`, then pick a Go model); there is no separat
 ## Requirements
 
 - OpenCode Desktop **2.5.x** (the GUI plugin API is experimental and versioned with the app).
+  The plugin pins `@opencode/plugin` to the matching version.
 - An OpenCode Go subscription and an active `opencode-go` credential.
+- Node.js 22+ and git for the checkout route; the plugin manager route brings its own install.
 
-## Install from a local checkout
+## Install with the plugin manager
 
 ```bash
-git clone <this-repo> ~/src/opencode-go-usage
-cd ~/src/opencode-go-usage
-npm install        # installs dev dependencies and runs the GUI build
-npm run build      # ensures dist/gui-experimental.cjs is current
+opencode plugin add https://github.com/egyangelo/opencode-go-usage
 ```
 
-Add the checkout to the **global** config (`~/.config/opencode/opencode.json`). The desktop app
-reads GUI plugins from the global config, not from `cli.json`:
+That installs the package and adds it to the global config. The GUI bundle is committed in
+`dist/`, so nothing is built on install. Restart the app afterwards.
+
+## Install from a checkout
+
+```bash
+git clone https://github.com/egyangelo/opencode-go-usage ~/src/opencode-go-usage
+cd ~/src/opencode-go-usage
+npm install        # installs the plugin's dependencies (the GUI bundle is committed)
+```
+
+Add the checkout's absolute path to the `plugins` array in the **global** config:
+
+- Linux/macOS: `~/.config/opencode/opencode.json` (`$XDG_CONFIG_HOME/opencode/opencode.json` if set)
+- Windows: `%USERPROFILE%\.config\opencode\opencode.json`
 
 ```json
 {
@@ -71,26 +83,21 @@ reads GUI plugins from the global config, not from `cli.json`:
 }
 ```
 
-Use `{ "package": "/absolute/path/to/opencode-go-usage", "options": {} }` if you prefer the
-object form. Absolute paths avoid any ambiguity about the working directory.
+The desktop app reads plugins from the global config, not from `cli.json`. Absolute paths avoid
+any ambiguity about the working directory. `{ "package": "/absolute/path/...", "options": {} }`
+works too if you prefer the object form.
 
 Restart the app (or open a new window with Ctrl+Shift+N). You should see the pill and
-**Settings → OpenCode Go** in Preferences. If you use the **Side tabs** layout, the pill appears
-at the bottom of the sidebar instead of the titlebar; switch to **Top tabs** for the titlebar.
+**Settings → OpenCode Go** in Preferences. With the **Side tabs** layout the pill sits at the
+bottom of the sidebar and stays expanded; with **Top tabs** it sits in the titlebar, where the
+host keeps it icon-first and shows the label on hover.
 
-To remove it, delete the entry from `plugins` and restart.
+To remove it, delete the entry from `plugins` (or run `opencode plugin remove`) and restart.
 
-## Install from Git
+## Update
 
-If the repository ships `dist/` (it is committed on purpose), OpenCode's plugin manager can
-install it like any Git package:
-
-```bash
-opencode plugin add <git-url>
-```
-
-`prepare` runs `vite build`, so a fresh clone builds the GUI bundle on install. The plugin is
-not published to npm; a local path or Git URL is the supported path today.
+- Plugin manager install: `opencode plugin update`.
+- Checkout: `git pull`, then `npm install` (and `npm run build` if you changed `src/gui.tsx`).
 
 ## Troubleshooting
 

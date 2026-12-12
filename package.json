@@ -17,8 +17,7 @@
   },
   "scripts": {
     "build": "vite build",
-    "typecheck": "tsc --noEmit",
-    "prepare": "vite build"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@opencode/plugin": "2.5.1"

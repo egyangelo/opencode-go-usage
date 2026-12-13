@@ -22,7 +22,8 @@ month faster than it is passing.
 
 Which slot it lands in follows your layout: with **Side tabs** the pill sits at the bottom of the
 sidebar and stays expanded. With **Top tabs** it moves to the right end of the titlebar, where
-the host keeps pills icon-first and the label appears on hover.
+the host keeps pills icon-first and the label appears on hover as one line with ` | ` between
+the meters.
 
 Clicking the pill opens **Settings → OpenCode Go**, where each meter has its own row, a
 human-readable reset time, and a manual refresh button. The same page is reachable from the

@@ -96,12 +96,28 @@ ${BAR_SELECTOR}::after {
 `
 }
 
+/** Whether the host mounted the pill in the titlebar rather than the sidebar footer. */
+function pillIsHorizontal(): boolean {
+  if (typeof document === "undefined") return false
+
+  const button = document.querySelector('[data-slot="titlebar-update"] > button[aria-label^="OpenCode Go"]')
+  if (!button) return false
+
+  return !button.closest('[data-slot="vertical-tabs-footer"]')
+}
+
 export default Plugin.define({
   setup(ctx) {
     ctx.add(Style, PILL_CSS)
 
     const [snapshot, setSnapshot] = createSignal<UsageSnapshot | undefined>()
     const [refreshing, setRefreshing] = createSignal(false)
+
+    // The host shows the same label in the titlebar (one line) and in the
+    // sidebar footer (our CSS keeps its newlines). Only the titlebar needs
+    // " | " between meters, and the host exposes no layout state, so follow
+    // where the host actually mounts the pill.
+    const [horizontal, setHorizontal] = createSignal(false)
 
     ctx.add(Style, () => {
       const monthly = snapshot()?.meters?.monthly
@@ -145,10 +161,29 @@ export default Plugin.define({
     }
     if (typeof document !== "undefined") document.addEventListener("visibilitychange", onVisible)
 
+    // The pill is remounted when the user switches between side and top tabs,
+    // so a debounced observer re-reads its mount point instead of polling.
+    let layoutTimer: ReturnType<typeof setTimeout> | undefined
+    const syncLayout = () => {
+      if (layoutTimer !== undefined) return
+      layoutTimer = setTimeout(() => {
+        layoutTimer = undefined
+        setHorizontal(pillIsHorizontal())
+      }, 250)
+    }
+    const layoutObserver =
+      typeof document === "undefined" ? undefined : new MutationObserver(syncLayout)
+    if (layoutObserver && document.body) {
+      layoutObserver.observe(document.body, { childList: true, subtree: true })
+      syncLayout()
+    }
+
     onCleanup(() => {
       disposed = true
       clearInterval(timer)
       if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVisible)
+      layoutObserver?.disconnect()
+      if (layoutTimer !== undefined) clearTimeout(layoutTimer)
     })
 
     const open = () => ctx.layout.settings(PAGE_ID)
@@ -182,18 +217,22 @@ export default Plugin.define({
         meters.weekly.status === "rate-limited" ||
         meters.monthly.status === "rate-limited"
 
+      const lines = [
+        `5h - ${pad(meters.rolling.percent)}% - ${clockLeft(meters.rolling.resetsAt)}`,
+        `wk - ${pad(meters.weekly.percent)}% - ${dayLeft(meters.weekly.resetsAt)}`,
+        `mo - ${pad(meters.monthly.percent)}% - ${dayLeft(meters.monthly.resetsAt)}`,
+      ]
+
       return {
         id: "usage",
-        label: [
-          `5h - ${pad(meters.rolling.percent)}% - ${clockLeft(meters.rolling.resetsAt)}`,
-          `wk - ${pad(meters.weekly.percent)}% - ${dayLeft(meters.weekly.resetsAt)}`,
-          `mo - ${pad(meters.monthly.percent)}% - ${dayLeft(meters.monthly.resetsAt)}`,
-        ].join("\n"),
+        // The sidebar keeps one meter per line; the titlebar shows them on one
+        // line, where a separator is the only thing marking where one ends.
+        label: horizontal() ? lines.join(" | ") : lines.join("\n"),
         title: [
           `OpenCode Go: 5h ${meters.rolling.percent}% (resets ${absolute(meters.rolling.resetsAt)})`,
           `weekly ${meters.weekly.percent}% (resets ${absolute(meters.weekly.resetsAt)})`,
           `monthly ${meters.monthly.percent}% (resets ${absolute(meters.monthly.resetsAt)})`,
-          `bars: monthly used over ${cycleElapsed(meters.monthly.resetsAt)}% of the cycle elapsed`,
+          horizontal() ? undefined : `bars: monthly used over ${cycleElapsed(meters.monthly.resetsAt)}% of the cycle elapsed`,
           limited ? "rate limited" : undefined,
           "click for details",
         ]

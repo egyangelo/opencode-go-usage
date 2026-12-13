@@ -7,8 +7,8 @@ The plugin adds one pill to the sidebar footer: a gauge icon, then all three met
 left in your billing cycle, always visible — no hover needed.
 
 ```
-(gauge) ▬▬▬▬▬▬░░░░░░░░░░   mo used
-        ▬▬▬▬▬░░░░░░░░░░░   cycle elapsed
+(gauge) (coin)  ▬▬▬▬▬▬░░░░░░░░░░  monthly used
+        (clock) ▬▬▬▬▬░░░░░░░░░░░  cycle elapsed
         5h - 04% - 00h14m
         wk - 18% - 01dys
         mo - 38% - 07dys
@@ -16,8 +16,8 @@ left in your billing cycle, always visible — no hover needed.
 
 Each line is the meter, the percentage used, and the time until that meter resets (`00h14m`
 for the 5-hour window, whole days for the weekly and monthly meters). The two bars above the
-lines compare the month: the first is monthly usage, the second is how much of the monthly
-cycle has already gone. When the top bar runs ahead of the bottom one you are spending the
+lines compare the month: a coin marks monthly usage, a clock marks how much of the monthly
+cycle has already gone. When the coin bar runs ahead of the clock bar you are spending the
 month faster than it is passing.
 
 Which slot it lands in follows your layout: with **Side tabs** the pill sits at the bottom of the

@@ -51,34 +51,46 @@ const PILL_CSS = `
 }
 `
 
-// Two thin bars above the readout: monthly usage first, then the share of the
-// monthly cycle already gone. Widths come from the snapshot, so the style is
-// contributed reactively rather than once at startup. The label spans the bars
-// absolutely, so both can keep rounded ends; padding on the label makes room.
+// Two thin bars above the readout, each with its own icon in the gutter: a coin
+// for monthly usage, a clock for the share of the monthly cycle already gone.
+// Widths come from the snapshot, so the style is contributed reactively rather
+// than once at startup. The label spans the bars absolutely, so both keep
+// rounded ends; padding on the label and a background layer per icon make room.
 const BAR_SELECTOR =
   '[data-slot="vertical-tabs-footer"] [data-slot="titlebar-update"]:has(> button[aria-label^="OpenCode Go"]) [data-slot="titlebar-update-label"]'
+
+// 10px glyphs drawn as inline SVG so they need no host icon registry. The tint
+// is fixed because a data URI cannot resolve currentColor.
+const COIN_ICON =
+  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' fill='none' stroke='%238b8b93' stroke-width='1.1'%3E%3Ccircle cx='5' cy='5' r='4.2'/%3E%3Ccircle cx='5' cy='5' r='1.7'/%3E%3C/svg%3E\")"
+const CLOCK_ICON =
+  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' fill='none' stroke='%238b8b93' stroke-width='1.1' stroke-linecap='round'%3E%3Ccircle cx='5' cy='5' r='4.2'/%3E%3Cpath d='M5 2.6V5l1.7 1'/%3E%3C/svg%3E\")"
 
 function barCss(used: number, elapsed: number): string {
   return `
 ${BAR_SELECTOR} {
   position: relative;
-  padding-top: 13px;
+  padding-top: 28px;
+  background-image: ${COIN_ICON}, ${CLOCK_ICON};
+  background-position: 0 0, 0 14px;
+  background-size: 10px 10px;
+  background-repeat: no-repeat;
 }
 ${BAR_SELECTOR}::before,
 ${BAR_SELECTOR}::after {
   content: "";
   position: absolute;
-  left: 0;
+  left: 14px;
   right: 0;
   height: 3px;
   border-radius: 999px;
 }
 ${BAR_SELECTOR}::before {
-  top: 0;
+  top: 3.5px;
   background: linear-gradient(90deg, currentColor ${used}%, color-mix(in srgb, currentColor 16%, transparent) ${used}%);
 }
 ${BAR_SELECTOR}::after {
-  top: 5px;
+  top: 17.5px;
   background: linear-gradient(90deg, color-mix(in srgb, currentColor 55%, transparent) ${elapsed}%, color-mix(in srgb, currentColor 12%, transparent) ${elapsed}%);
 }
 `

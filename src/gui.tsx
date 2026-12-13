@@ -26,7 +26,7 @@ const PILL_CSS = `
   min-height: 28px;
   padding: 7px 12px 7px 8px;
   gap: 10px;
-  align-items: flex-start !important;
+  align-items: center !important;
   justify-content: flex-start !important;
   text-align: left !important;
   border-radius: 14px !important;
@@ -35,7 +35,7 @@ const PILL_CSS = `
 [data-slot="vertical-tabs-footer"] [data-slot="titlebar-update"]:has(> button[aria-label^="OpenCode Go"]) > button > span:not([data-slot]) {
   width: 18px !important;
   height: 18px !important;
-  margin-top: -1px;
+  margin-top: 0;
 }
 [data-slot="vertical-tabs-footer"] [data-slot="titlebar-update"]:has(> button[aria-label^="OpenCode Go"]) [data-slot="titlebar-update-label"] {
   display: block !important;
@@ -51,12 +51,51 @@ const PILL_CSS = `
 }
 `
 
+// Two thin bars above the readout: monthly usage first, then the share of the
+// monthly cycle already gone. Widths come from the snapshot, so the style is
+// contributed reactively rather than once at startup. The label spans the bars
+// absolutely, so both can keep rounded ends; padding on the label makes room.
+const BAR_SELECTOR =
+  '[data-slot="vertical-tabs-footer"] [data-slot="titlebar-update"]:has(> button[aria-label^="OpenCode Go"]) [data-slot="titlebar-update-label"]'
+
+function barCss(used: number, elapsed: number): string {
+  return `
+${BAR_SELECTOR} {
+  position: relative;
+  padding-top: 13px;
+}
+${BAR_SELECTOR}::before,
+${BAR_SELECTOR}::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  border-radius: 999px;
+}
+${BAR_SELECTOR}::before {
+  top: 0;
+  background: linear-gradient(90deg, currentColor ${used}%, color-mix(in srgb, currentColor 16%, transparent) ${used}%);
+}
+${BAR_SELECTOR}::after {
+  top: 5px;
+  background: linear-gradient(90deg, color-mix(in srgb, currentColor 55%, transparent) ${elapsed}%, color-mix(in srgb, currentColor 12%, transparent) ${elapsed}%);
+}
+`
+}
+
 export default Plugin.define({
   setup(ctx) {
     ctx.add(Style, PILL_CSS)
 
     const [snapshot, setSnapshot] = createSignal<UsageSnapshot | undefined>()
     const [refreshing, setRefreshing] = createSignal(false)
+
+    ctx.add(Style, () => {
+      const monthly = snapshot()?.meters?.monthly
+      if (!monthly) return undefined
+      return barCss(clamp(monthly.percent), cycleElapsed(monthly.resetsAt))
+    })
 
     let disposed = false
     let lastAttempt = 0
@@ -142,6 +181,7 @@ export default Plugin.define({
           `OpenCode Go: 5h ${meters.rolling.percent}% (resets ${absolute(meters.rolling.resetsAt)})`,
           `weekly ${meters.weekly.percent}% (resets ${absolute(meters.weekly.resetsAt)})`,
           `monthly ${meters.monthly.percent}% (resets ${absolute(meters.monthly.resetsAt)})`,
+          `bars: monthly used over ${cycleElapsed(meters.monthly.resetsAt)}% of the cycle elapsed`,
           limited ? "rate limited" : undefined,
           "click for details",
         ]
@@ -273,6 +313,31 @@ function describe(meter: Meter | undefined): string {
 /** Pads to two digits so the columns line up. */
 function pad(value: number): string {
   return String(Math.round(value)).padStart(2, "0")
+}
+
+/** Keeps a percentage inside 0–100, rounded to one decimal for CSS. */
+function clamp(percent: number): number {
+  return Math.min(100, Math.max(0, Math.round(percent * 10) / 10))
+}
+
+/** How much of the monthly cycle has already gone, as a percentage. */
+function cycleElapsed(iso: string): number {
+  const end = Date.parse(iso)
+  if (!Number.isFinite(end)) return 0
+
+  // The cycle starts on the same day of the previous month. Set the day after
+  // the month so a 31st never overflows into the following month.
+  const finish = new Date(end)
+  const day = finish.getDate()
+  const start = new Date(finish)
+  start.setDate(1)
+  start.setMonth(start.getMonth() - 1)
+  start.setDate(Math.min(day, new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate()))
+
+  const span = end - start.getTime()
+  if (!(span > 0)) return 0
+
+  return clamp(((Date.now() - start.getTime()) / span) * 100)
 }
 
 /** Time left in a few-hour window, such as `02h03m`. */

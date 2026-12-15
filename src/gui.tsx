@@ -51,7 +51,7 @@ const PILL_CSS = `
 }
 `
 
-// Two thin bars above the readout, each with its own icon in the gutter: a coin
+// Two thin bars below the readout, each with its own icon in the gutter: a coin
 // for monthly usage, a clock for the share of the monthly cycle already gone.
 // Widths come from the snapshot, so the style is contributed reactively rather
 // than once at startup. The label spans the bars absolutely, so both keep
@@ -70,9 +70,9 @@ function barCss(used: number, elapsed: number): string {
   return `
 ${BAR_SELECTOR} {
   position: relative;
-  padding-top: 28px;
+  padding-bottom: 28px;
   background-image: ${COIN_ICON}, ${CLOCK_ICON};
-  background-position: 0 0, 0 14px;
+  background-position: left 0 bottom 18px, left 0 bottom 4px;
   background-size: 10px 10px;
   background-repeat: no-repeat;
 }
@@ -86,11 +86,11 @@ ${BAR_SELECTOR}::after {
   border-radius: 999px;
 }
 ${BAR_SELECTOR}::before {
-  top: 3.5px;
+  bottom: 21.5px;
   background: linear-gradient(90deg, currentColor ${used}%, color-mix(in srgb, currentColor 16%, transparent) ${used}%);
 }
 ${BAR_SELECTOR}::after {
-  top: 17.5px;
+  bottom: 7.5px;
   background: linear-gradient(90deg, color-mix(in srgb, currentColor 55%, transparent) ${elapsed}%, color-mix(in srgb, currentColor 12%, transparent) ${elapsed}%);
 }
 `

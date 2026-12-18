@@ -1,32 +1,28 @@
 {
   "name": "opencode-go-usage",
-  "version": "0.1.0",
-  "description": "OpenCode Go usage meters in the OpenCode Desktop titlebar",
+  "version": "0.2.0",
+  "description": "OpenCode Go usage meters in OpenCode Desktop",
   "type": "module",
   "private": false,
   "license": "MIT",
   "exports": {
     ".": "./src/index.ts",
     "./rpc": "./src/rpc.ts",
-    "./gui-experimental": "./dist/gui-experimental.cjs"
+    "./gui-experimental": "./gui/plugin.toml"
   },
-  "files": ["src", "dist", "README.md"],
+  "files": ["src", "gui", "README.md"],
   "keywords": ["opencode", "opencode-plugin", "opencode-go", "usage", "titlebar"],
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "build": "vite build",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p gui/tsconfig.json"
   },
   "dependencies": {
-    "@opencode/plugin": "2.5.1"
+    "@opencode/plugin": "2.6.4"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
-    "solid-js": "^1.9.0",
-    "typescript": "^5.6.0",
-    "vite": "^7.0.0",
-    "vite-plugin-solid": "^2.11.0"
+    "typescript": "^5.6.0"
   }
 }

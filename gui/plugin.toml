@@ -1,0 +1,9 @@
+#:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
+id = "go-usage"
+name = "OpenCode Go Usage"
+version = "0.2.0"
+contract = "1.22"
+description = "Live OpenCode Go usage meters and cycle bars in OpenCode Desktop."
+entry = "init.ts"
+capabilities = ["server-rpc"]
+license = "MIT"
